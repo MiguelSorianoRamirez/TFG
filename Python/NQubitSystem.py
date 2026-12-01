@@ -19,7 +19,7 @@ def _mask_to_controls(prefix_mask: int, target_qubit: int) -> frozenset:
 
 class NQubitSystem:
     # Mirrors Doki platform.h NATURAL_BITS (sizeof(intmax_t) * 8 - 1)
-    MAX_NUM_QUBITS = 63
+    MAX_NUM_QUBITS = 10000
 
     def __init__(self, n_qubits: int, spheres: dict, global_phase_steps: int = 0):
         n_q = operator.index(n_qubits)
@@ -81,7 +81,7 @@ class NQubitSystem:
             ctrl_list = controlled_by_target[i]
 
             if len(ctrl_list) > i:
-                # Create two arrays, one for each posible prefiz where we will 
+                # Create two arrays, one for each posible prefix where we will 
                 # allocate each sphere in each position
                 eff_theta_steps = np.zeros(num_prefixes, dtype=np.int64)
                 eff_phi_steps = np.zeros(num_prefixes, dtype=np.int64)
