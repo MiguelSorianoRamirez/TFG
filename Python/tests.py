@@ -14,7 +14,7 @@ import doki
 # ---------------------------------------
 
 def check(condition: bool, message: str) -> None:
-    """Enforces test assertions even when Python is executed with -O."""
+    """Enforces test assertions also when Python is executed with -O."""
     if not condition:
         raise AssertionError(message)
 
@@ -57,7 +57,7 @@ def real_python_memory_bytes(obj, seen=None) -> int:
 
 
 def format_bytes(num_bytes: int) -> str:
-    """Formats a byte count into a human-readable string (B, KiB, MiB, GiB)."""
+    """Formats a byte count"""
     value = float(num_bytes)
     for unit in ("B", "KiB", "MiB", "GiB"):
         if value < 1024.0 or unit == "GiB":
@@ -75,23 +75,31 @@ def calculate_state_metrics(original_vector, reconstructed_vector) -> dict:
     Calculates state metrics using Qiskit for fidelity and NumPy for
     both raw and phase-aligned linear L2 error, plus norm preservation.
     """
+    #Convert the vector to arrays
     orig_arr = np.asarray(original_vector, dtype=np.complex128)
     rec_arr = np.asarray(reconstructed_vector, dtype=np.complex128)
 
+    #Calculate euclidean norms
     norm_orig = float(np.linalg.norm(orig_arr))
     norm_rec = float(np.linalg.norm(rec_arr))
     if norm_orig == 0.0 or norm_rec == 0.0:
         raise ValueError("Vectors must have non-zero norm.")
 
+    #Normalize vectors and apply fix value for the decimal part
     orig_norm = NQubitSystem.fix_value(orig_arr / norm_orig)
     rec_norm = NQubitSystem.fix_value(rec_arr / norm_rec)
 
+    #Calculate fidelity using qiskit
     fidelity = float(min(1.0, state_fidelity(Statevector(orig_norm), Statevector(rec_norm))))
 
+    #Measures euclidean distance between vectors.
     raw_l2_error = float(np.linalg.norm(orig_norm - rec_norm))
 
+    #calculates complex scalar product 
     overlap = np.vdot(orig_norm, rec_norm)
+    #difference between global phase
     global_phase_delta = float(np.angle(overlap)) if np.abs(overlap) > 1e-10 else 0.0
+    #opposite rotation
     phase_alignment = complex(math.cos(-global_phase_delta), math.sin(-global_phase_delta))
 
     aligned_errors = orig_norm - (rec_norm * phase_alignment)
@@ -111,9 +119,9 @@ def calculate_state_metrics(original_vector, reconstructed_vector) -> dict:
     }
 
 
-# ==================================
+# ----------------------------------
 # Vector Generators (NumPy / Qiskit)
-# ==================================
+# ----------------------------------
 
 def _get_numpy_rng(random_generator=None) -> np.random.Generator:
     """Returns a NumPy Generator from a seed, random.Random, or existing Generator."""
@@ -138,6 +146,9 @@ def generate_separable_state_vector(n_qubits: int, random_generator=None) -> np.
 
 
 def generate_partial_entanglement_vector(n_qubits: int, random_generator=None) -> np.ndarray:
+    """
+    Agrupate the qubits in pairs in two maximum entangled states.
+    """
     state = np.array([1.0 + 0j], dtype=np.complex128)
     bell_pair = np.array([1 / math.sqrt(2), 0, 0, 1 / math.sqrt(2)], dtype=np.complex128)
     plus_state = np.array([1 / math.sqrt(2), 1 / math.sqrt(2)], dtype=np.complex128)
@@ -151,6 +162,9 @@ def generate_partial_entanglement_vector(n_qubits: int, random_generator=None) -
 
 
 def generate_ghz_state_vector(n_qubits: int, random_generator=None) -> np.ndarray:
+    """
+    Sets as 1/sqrt(2) the first element and the last, leaving the rest at 0.
+    """
     dim = 1 << n_qubits
     state = np.zeros(dim, dtype=np.complex128)
     state[0] = 1.0 / math.sqrt(2)
@@ -159,6 +173,9 @@ def generate_ghz_state_vector(n_qubits: int, random_generator=None) -> np.ndarra
 
 
 def generate_ghz_blocks_vector(n_qubits: int, block_size: int = 3, random_generator=None) -> np.ndarray:
+    """
+    Divides the N qubits in groups of 3, each one on GHZ state.
+    """
     state = np.array([1.0 + 0j], dtype=np.complex128)
     for start in range(0, n_qubits, block_size):
         current_block_size = min(block_size, n_qubits - start)
@@ -171,6 +188,9 @@ def generate_ghz_blocks_vector(n_qubits: int, block_size: int = 3, random_genera
 
 
 def generate_w_state_vector(n_qubits: int, random_generator=None) -> np.ndarray:
+    """
+    Sets as 1/sqrt(n) in all N states with an only in binary. N(N+1)/2 spheres.
+    """
     dim = 1 << n_qubits
     state = np.zeros(dim, dtype=np.complex128)
     indices = 1 << np.arange(n_qubits)
@@ -179,6 +199,9 @@ def generate_w_state_vector(n_qubits: int, random_generator=None) -> np.ndarray:
 
 
 def generate_dense_random_vector(n_qubits: int, random_generator=None) -> np.ndarray:
+    """
+    Uses Qiskit to generate a random quantum vector without simmetry
+    """
     np_rng = _get_numpy_rng(random_generator)
     seed = int(np_rng.integers(0, 2**32 - 1))
     state = random_statevector(1 << n_qubits, seed=seed).data
@@ -192,14 +215,14 @@ def generate_dense_random_vector(n_qubits: int, random_generator=None) -> np.nda
 def generate_random_spheres(n_qubits: int, density: float = 1.0, random_generator=None) -> dict:
     """
     Creates a random sphere dictionary scaled to 32-bit BlochSphere.STEPS,
-    keeping accumulated controlled theta angles strictly inside the canonical (0, pi/2) quadrant.
+    keeping accumulated controlled theta angles strictly inside the (0, pi/2) quadrant.
     """
     rng = random_generator if isinstance(random_generator, random.Random) else random.Random(random_generator)
     spheres = {}
     steps = BlochSphere.STEPS
     mask = BlochSphere.MASK
     scale = max(1, steps // 65536)
-    budget_steps = 5000 * scale  # Safe angular budget (~0.48 rad) around the unitary base
+    budget_steps = 5000 * scale  # Safe angular budget ~0.48 rad around the unitary base
 
     for i in range(1, n_qubits + 1):
         theta_unitary_steps = rng.randint(7000 * scale, 9000 * scale) << 1
