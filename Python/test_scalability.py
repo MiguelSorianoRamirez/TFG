@@ -362,7 +362,7 @@ def run_rigorous_noncontiguous_benchmark(num_blocks: int = 10, block_size: int =
     extrapolates decoding/encoding times to 50M qubits.
     """
     print("\n" + "-" * 118)
-    print(f" Rigorous Benchmark: {num_blocks} distinct {block_size}q blocks (20% Non-Contiguous Bell + 80% Haar)")
+    print(f" Rigorous Benchmark Test {num_blocks} distinct {block_size}q blocks (20% Non-Contiguous Bell + 80% Haar)")
     print("-" * 118)
 
     dec_times, enc_times, block_systems, expected_global_pairs = [], [], [], []
@@ -631,3 +631,4 @@ if __name__ == "__main__":
     verify_block_composition_equivalence()
     run_rigorous_noncontiguous_benchmark(num_blocks=10, block_size=20, target_total_qubits=50_000_000)
     run_massive_bell_structure_stress()
+    run_max_ghz_20pct_test()
